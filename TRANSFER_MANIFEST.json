@@ -1,0 +1,83 @@
+{
+  "source_repository": "arham-khd/qec-decoder-research",
+  "source_commit": "01fc287d875d91bea1344a4b5c898c43e6fd6e6a",
+  "transfer_date": "2026-12-04",
+  "method": "Selected existing files copied unchanged; no private Git history",
+  "files": [
+    {
+      "path": "correlated-noise/ladder/QEC_Correlation_Ladder_V1.ipynb",
+      "source_git_blob_sha1": "6d5435c8e238edacd030ef840f1473003bea0dc2",
+      "source_bytes": 67042
+    },
+    {
+      "path": "correlated-noise/pid/PID_decoder_V1_2.ipynb",
+      "source_git_blob_sha1": "af3f319935341c87eb2b691286c913c05be8ecbf",
+      "source_bytes": 94877
+    },
+    {
+      "path": "hardware-aware/Hardware_Soft_Decoding_POC_v1.ipynb",
+      "source_git_blob_sha1": "8d9ea9f036c4001945858cd23c5931bdb2a8165a",
+      "source_bytes": 36872
+    },
+    {
+      "path": "hardware-aware/Hardware_Soft_Decoding_POC_Report.tex",
+      "source_git_blob_sha1": "c6ed9313087d6b03c4083ff88b70c05defa20f8d",
+      "source_bytes": 16305
+    },
+    {
+      "path": "history-aware/willow/willow_history_aware_correlation_native_v9.ipynb",
+      "source_git_blob_sha1": "b6648f551cf64ee7cdd08a7e54a27c6f9298ba17",
+      "source_bytes": 65077
+    },
+    {
+      "path": "willow/exact-and-frontier/willow_v27_2_broad_patch_validation_and_robustness.ipynb",
+      "source_git_blob_sha1": "725e79bd5ca9a358e4a4a919f25c2660e7441ae0",
+      "source_bytes": 252473
+    },
+    {
+      "path": "willow/exact-and-frontier/willow_v29_frontier_correlations_synthetic_noise_benchmark.ipynb",
+      "source_git_blob_sha1": "4f437094be24bd6aefcdd9c678e7d92d3f095336",
+      "source_bytes": 131829
+    },
+    {
+      "path": "willow/exact-and-frontier/willow_v30_zohar_matthew_baseline_reproduction.ipynb",
+      "source_git_blob_sha1": "dedbf58fd527048594ab0f29098b47fcfb4e837c",
+      "source_bytes": 37818
+    },
+    {
+      "path": "willow/exact-and-frontier/Zohar_Matthew_result_reproduction_v1.ipynb",
+      "source_git_blob_sha1": "c0c63772cae526e2beb4bc74bd2eb06f90a1676c",
+      "source_bytes": 122908
+    },
+    {
+      "path": "willow/exact-and-frontier/willow_v31_exact_decoder_dem_augmentation.ipynb",
+      "source_git_blob_sha1": "b4f9008943b6bb3558e055449efc832b53d547dc",
+      "source_bytes": 218971
+    },
+    {
+      "path": "scripts/validate_willow_v31.py",
+      "source_git_blob_sha1": "00693d894ea1f82304bfcb36449d3fb9d0ad739e",
+      "source_bytes": 5634
+    },
+    {
+      "path": "scripts/validate_zohar_matthew_v1.py",
+      "source_git_blob_sha1": "bcd50881dc0f45073d5ef74afb84d03f5be8bc7f",
+      "source_bytes": 1028
+    },
+    {
+      "path": ".github/workflows/check-willow-v31.yml",
+      "source_git_blob_sha1": "2d0692c7e083212ea2fdf2e5a76179c8b37fcca3",
+      "source_bytes": 964
+    },
+    {
+      "path": ".github/workflows/check-zohar-matthew-v1.yml",
+      "source_git_blob_sha1": "6ed23c11a98bcd887b6f19315d10679550d595c7",
+      "source_bytes": 924
+    },
+    {
+      "path": ".gitignore",
+      "source_git_blob_sha1": "f8916c13ba54f8d17558ad267bb9570a2fa07797",
+      "source_bytes": 163
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=20mm,top=18mm,bottom=18mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Hardware Information in Soft Decoding: A Simulation Proof of Concept}}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist[itemize]{leftmargin=*,itemsep=2pt,topsep=3pt}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\Normal}{\mathcal{N}}
+\newcommand{\soft}{\textsc{Soft}}
+\newcommand{\hard}{\textsc{Hard}}
+\newcommand{\mon}{\textsc{Monitor}}
+\title{\vspace{-13mm}\textbf{Hardware Information in Soft Decoding}\\[3pt]
+\large A simulation proof of concept}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-13mm}
+\begin{abstract}
+\noindent We implement a small probabilistic decoder that combines analog parity readout with a noisy observation of a changing hardware condition. A repetition memory is simulated at distances 3 and 5 for 15 rounds, with 30,000 evaluation shots per distance. All four decoder variants use the same exact inference algorithm and separately fitted calibration. At distance 5, retaining analog information reduces logical failures from 974 to 823, a 15.5\% relative reduction. Adding the hardware monitor reduces this to 814, but its incremental accuracy gain is only 0.030 percentage points, with a paired 95\% interval of $[-0.013,0.073]$. The result establishes an implemented and checked simulation proof of concept; the additional monitor benefit remains unresolved.
+\end{abstract}
+
+\section{Physical motivation}
+Readout of a superconducting qubit commonly produces two continuous quadratures, $I$ and $Q$. Assigning each observation a bit discards its distance from the assignment boundary. Two observations assigned the same bit can therefore carry different evidence about the underlying parity. Soft decoding retains this evidence, as studied by D'Anjou and Coish and in subsequent work on readout information and quantum error correction~\cite{danjou2014,danjou2021,pattison2021}.
+
+A second possibility is to observe a hardware condition that changes the fault process. Work by Blais, D'Anjou and collaborators on measurement-induced transmon ionization illustrates the physical importance of readout-associated disturbance~\cite{dumas2024}. Here, we use a simpler nominal/stressed condition to test the information pathway. This condition modulates noise rates; it does not describe transmon levels, ionization, or measurement back-action. The monitor is a simulated noisy sensor, without an assumed implementation on a particular device.
+
+\section{Memory and noise model}
+The repetition code has codewords $|0\rangle^{\otimes d}$ and $|1\rangle^{\otimes d}$, with adjacent stabilizers $Z_jZ_{j+1}$. It protects against bit flips, not arbitrary Pauli noise. Let $x_t\in\{0,1\}^d$ be the accumulated bit-flip pattern, initialized at $x_0=0$. The true check vector is
+\begin{equation}
+ s_t=Hx_t,\qquad (Hx)_j=x_j\oplus x_{j+1},\qquad j=0,\ldots,d-2.
+\end{equation}
+The shared hardware condition $h_t\in\{0,1\}$ follows a stationary Markov chain:
+\begin{equation}
+ A_{h'h}=\Prob(h_t=h\mid h_{t-1}=h'),\qquad
+ A=\begin{pmatrix}0.965&0.035\\0.20&0.80\end{pmatrix},\qquad
+ \pi_1=\frac{0.035}{0.035+0.20}\simeq0.149.
+\end{equation}
+Data qubits flip independently conditional on $h_t$, with $p_0=0.006$ and $p_1=0.065$. Thus, for $r=|x\oplus x'|$, the transition kernel is
+\begin{equation}
+ K_h(x\mid x')=p_h^{r}(1-p_h)^{d-r}.
+\end{equation}
+Sharing $h_t$ induces correlations between qubits and between rounds after that condition is marginalized. Each shot has an independent mode history. A stressed interval lasts five rounds on average.
+
+For each check, the readout and independent monitor noise obey
+\begin{equation}
+ y_{j,t}=(I_{j,t},Q_{j,t})\mid s_{j,t}=b,h_t=h
+ \sim\Normal\!\left((2b-1,0),\sigma_h^2\mathbb{I}_2\right),\qquad
+ u_t\mid h_t=h\sim\Normal(h,0.70^2),
+\end{equation}
+with $(\sigma_0,\sigma_1)=(0.52,1.10)$. The assigned bit is $b_{j,t}=\ind[I_{j,t}\geq0]$. The zero-mean $Q$ component has no direct parity contrast, but its variance provides evidence about the hardware condition.
+
+\newpage
+\section{From measurements to a logical decision}
+The decoder maintains probability over every data-error pattern and hardware condition. An ambiguous readout leaves several explanations plausible. A monitor value suggesting stress changes the inferred probabilities of both data faults and unreliable measurements.
+
+Write $f_h(y\mid b)$ for the calibrated readout density and $g_h(u)$ for the calibrated monitor density. The conditional log-likelihood ratio for one analog observation is
+\begin{equation}
+ \lambda(y,h)=\log\frac{f_h(y\mid1)}{f_h(y\mid0)}.
+\end{equation}
+For the generating symmetric Gaussian model, $\lambda=2I/\sigma_h^2$. Its sign gives the hard assignment, while its magnitude expresses the strength of that evidence. The implementation evaluates fitted densities directly, allowing small calibration differences from this ideal expression. A posterior confidence would additionally depend on the prior; the decoder supplies that prior through the evolving error model.
+
+For analog decoding, the round likelihood is
+\begin{equation}
+ F_h(y_t\mid Hx)=\prod_{j=0}^{d-2}f_h(y_{j,t}\mid(Hx)_j).
+\end{equation}
+Let $\alpha_t(x,h)$ denote the normalized filtering posterior, before the final boundary is supplied. Starting from $\alpha_0(x,h)=\ind[x=0]\pi_h$, the exact update is
+\begin{equation}\label{eq:filter}
+ \alpha_t(x,h)\propto F_h(y_t\mid Hx)\,g_h(u_t)
+ \sum_{x',h'}K_h(x\mid x')A_{h'h}\alpha_{t-1}(x',h').
+\end{equation}
+The monitor-free versions omit $g_h$. The hard versions replace $F_h$ by the probability of the observed bits. Specifically, if $\widehat\mu^I_{h,b}$ and $\widehat\sigma^I_h$ are fitted parameters,
+\begin{equation}
+ q_{h,b}=\Prob(I\geq0\mid b,h)=\Phi\!\left(\frac{\widehat\mu^I_{h,b}}{\widehat\sigma^I_h}\right),\qquad
+ F_h^{\rm hard}(b_t\mid Hx)=\prod_jq_{h,(Hx)_j}^{b_{j,t}}(1-q_{h,(Hx)_j})^{1-b_{j,t}}.
+\end{equation}
+All four variants---\hard{}, \soft{}, \hard{} + \mon{}, and \soft{} + \mon{}---use the same temporal model and inference engine. Only the available readout and monitor information differs.
+
+Every variant receives an ideal terminal check vector $g=Hx_T$. After applying this boundary,
+\begin{equation}
+ \widetilde\alpha_T(x,h)=
+ \frac{\ind[Hx=g]\alpha_T(x,h)}{\sum_{z,k}\ind[Hz=g]\alpha_T(z,k)},\qquad
+ \Prob(L=\ell\mid\text{observations},g)=\sum_{x:x_0=\ell}\sum_h\widetilde\alpha_T(x,h).
+\end{equation}
+The logical correction bit is $L=x_{0,T}$, the accumulated error on a representative data qubit. This definition follows because $\ker H=\{0,\mathbf{1}\}$: the two patterns consistent with a fixed terminal check differ by the logical bit flip. The decoder chooses the sector with posterior probability at least $1/2$. It receives neither $L$ nor the complete terminal data register. Probabilities are summed over error histories, rather than selecting one most likely history.
+
+There are $2^{d+1}$ joint states, at most 64 here. Independent bit-flip transitions can be applied in $O(d2^d)$ operations per mode, using successive bitwise mixing steps. This makes exact inference practical for the present example; its exponential state count limits direct scaling.
+
+\section{Calibration and evaluation protocol}
+Calibration uses 80,000 synthetic trials per transition/error condition, prepared parity and mode, and monitor mode. These estimate $A$, $p_h$, and the readout and monitor Gaussian parameters. Bernoulli estimates use a $1/2$ pseudocount. Known mode and preparation labels are confined to calibration. Hardware calibration would require controlled references or a validated latent-state fit. Preparation errors are omitted.
+
+Calibration is frozen before evaluating 30,000 new shots per distance. The primary contrast is \soft{} + \mon{} versus \soft{} at $d=5$; others are exploratory. Rates refer to a complete 15-round memory. Fixed seeds and a configuration hash are saved. No model or threshold is selected using evaluation outcomes.
+
+\newpage
+\section{Held-out results}
+Retaining analog measurements produces the largest improvement. At $d=5$, \soft{} reduces failures by 151 relative to \hard{}, whereas the separate monitor removes only nine additional net failures. The two sources of information therefore have different observed effects in this model.
+
+\begin{table}[h!]
+\centering
+\caption{Evaluation on the same 30,000 shots per distance. Rates are percentages per complete memory.}
+\begin{tabular}{lrrrr}
+\toprule
+&\multicolumn{2}{c}{$d=3$}&\multicolumn{2}{c}{$d=5$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Decoder & Failures & Rate (\%) & Failures & Rate (\%)\\
+\midrule
+\hard{} &1939&6.4633&974&3.2467\\
+\soft{} &1681&5.6033&823&2.7433\\
+\hard{} + \mon{} &1925&6.4167&978&3.2600\\
+\soft{} + \mon{} &1672&5.5733&814&2.7133\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The relative reduction in $d=5$ failures from analog information is $(974-823)/974=15.5\%$. This is distinct from the absolute accuracy increase of $0.5033$ percentage points. For a paired comparison, let $R$ count shots rescued by the candidate and $S$ count shots spoiled. Then
+\begin{equation}
+ \widehat\Delta=\frac{R-S}{N},\qquad
+ (R^*,S^*,C^*)\sim\operatorname{Multinomial}\!\left(N;\frac{R}{N},\frac{S}{N},1-\frac{R+S}{N}\right).
+\end{equation}
+Intervals below are the 2.5\% and 97.5\% quantiles of $(R^*-S^*)/N$ over 10,000 resamples. Individual-rate intervals in the notebook use Wilson's method. All intervals condition on one fitted calibration and omit between-session calibration uncertainty.
+
+\begin{table}[h!]
+\centering
+\caption{Paired effects at $d=5$. Positive gain means fewer logical failures. ``pp'' denotes percentage points.}
+\begin{tabular}{lrrrr}
+\toprule
+Candidate versus baseline & $R$ & $S$ & Gain (pp) & 95\% interval (pp)\\
+\midrule
+\soft{} versus \hard{} &360&209&$+0.5033$&$[+0.3467,+0.6567]$\\
+\soft{} + \mon{} versus \soft{} &26&17&$+0.0300$&$[-0.0133,+0.0733]$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+ width=0.86\linewidth,height=48mm,
+ xmin=-0.12,xmax=1.13,ymin=0.5,ymax=4.5,
+ xlabel={Accuracy gain (percentage points)},
+ ytick={1,2,3,4},
+ yticklabels={$d=5$: monitor added,$d=3$: monitor added,$d=5$: analog added,$d=3$: analog added},
+ tick label style={font=\small},label style={font=\small},
+ axis x line*=bottom,axis y line*=left,
+ ymajorgrids=false,xmajorgrids=true,grid style={gray!20},
+ clip=false]
+\addplot[gray,densely dashed] coordinates {(0,0.5)(0,4.5)};
+\addplot[only marks,mark=*,black,error bars/.cd,x dir=both,x explicit]
+ coordinates {
+ (0.0300,1) += (0.0433,0) -= (0.0433,0)
+ (0.0300,2) += (0.0700,0) -= (0.0700,0)
+ (0.5033,3) += (0.1534,0) -= (0.1566,0)
+ (0.8600,4) += (0.1867,0) -= (0.1833,0)
+ };
+\end{axis}
+\end{tikzpicture}
+\caption{Analog added compares \soft{} with \hard{}. Monitor added compares \soft{} + \mon{} with \soft{}. Bars show paired 95\% intervals; the dashed line is zero gain. Distance-3 contrasts are exploratory.}
+\end{figure}
+
+For the primary monitor contrast, the two-sided exact binomial test on 43 disagreements gives $p=0.222$. Its interval includes zero, so an incremental monitor advantage is unresolved at this sample size. At $d=3$, the monitor also gives a net reduction of nine failures, with a wider paired interval of $[-0.040,0.100]$ percentage points. The analog contrasts are positive at both distances. These results demonstrate use of soft information within this specified simulation, not a new soft-decoding principle.
+
+\newpage
+\section{Controls and interpretation}
+The controls change which observations are relevant while retaining the decoding mechanism. They test whether the implementation responds to information in the expected way. Burst-data controls reuse the $d=5$ evaluation shots; the identical-mode and high-signal controls each use a separate 4,000-shot sample.
+
+\begin{table}[h!]
+\centering
+\caption{Control results. Oracle mode supplies the true mode only to a diagnostic decoder.}
+\begin{tabular}{p{43mm}p{62mm}rr}
+\toprule
+Condition & Decoder or observation change & Failures/shots & Rate (\%)\\
+\midrule
+Burst data & \soft{} &823/30,000&2.7433\\
+Burst data & \soft{} + \mon{} &814/30,000&2.7133\\
+Burst data & Whole monitor histories shuffled &829/30,000&2.7633\\
+Burst data & \soft{} with oracle mode &813/30,000&2.7100\\
+Burst data & Monitor inverted; calibration fixed &850/30,000&2.8333\\
+Identical modes & \soft{} and \soft{} + \mon{} &0/4,000&0.0000\\
+Separated readout & Both monitor-assisted variants &16/4,000&0.4000\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Broken alignment and calibration.} Shuffling entire monitor histories preserves their temporal structure but breaks their association with the shot's faults. Inverting the monitor replaces $u_t$ by $1-u_t$ while retaining the original calibration. Both give worse observed performance than \soft{} alone. Because the decoder still trusts the supplied sensor model, irrelevant or misleading inputs can hurt; these finite-sample differences are diagnostics, not additional significance claims.
+
+\textbf{No relevant mode dependence.} Setting $p_1=p_0$, $\mu_1=\mu_0$ and $\sigma_1=\sigma_0$ makes the error/readout process independent of the mode. The monitor is then irrelevant to the logical target. Using exact parameters for this structural control, soft posteriors with and without the monitor agree numerically. Zero observed failures is a finite-sample outcome, not an assertion of zero error probability.
+
+\textbf{Little assignment ambiguity.} Setting both readout widths to $0.05$ makes the hard and soft decisions agree on the control sample, using the same exact parameters and monitor access. The remaining failures reflect data-error ambiguity. Separately, a $d=3$, two-round full path enumeration matches the recursive posterior for all four input variants; transition normalization is also checked.
+
+\textbf{Oracle comparison.} Revealing the true condition changes only ten net failures relative to \soft{}; the noisy monitor changes nine. This is consistent with the analog record already providing much of the relevant mode information. It does not establish an intrinsic ceiling: the oracle uses fitted calibration and is itself evaluated on a finite sample.
+
+\section{Scope of the proof of concept}
+This proof of concept establishes a calibrated inference pipeline from analog readout and hardware observations to a logical correction, with an analog-information benefit and validated controls. Soft decoding is established prior work~\cite{danjou2014,pattison2021}; the present implementation separately tests additional monitor information, whose benefit remains inconclusive.
+
+The model uses an ideal terminal boundary and omits gate faults, leakage and within-pulse dynamics. Calibration and evaluation share a model family. Hardware and surface-code performance remain untested. A next step is persistent ancilla disturbance coupled to nearby faults, with fresh evaluation. Hardware validation requires aligned analog records and independent calibration. The accompanying notebook supplies the implementation and executed outputs.
+
+\vspace{-2pt}
+\begin{thebibliography}{9}\small
+\setlength{\itemsep}{0pt}
+\bibitem{danjou2014} B. D'Anjou and W. A. Coish, ``Soft Decoding of a Qubit Readout Apparatus,'' \emph{Phys. Rev. Lett.} \textbf{113}, 230402 (2014). \href{https://arxiv.org/abs/1405.6060}{arXiv:1405.6060}.
+\bibitem{danjou2021} B. D'Anjou, ``Generalized figure of merit for qubit readout,'' \emph{Phys. Rev. A} \textbf{103}, 042404 (2021). \href{https://arxiv.org/abs/2008.08630}{arXiv:2008.08630}.
+\bibitem{pattison2021} C. A. Pattison, M. E. Beverland, M. P. da Silva and N. Delfosse, ``Improved quantum error correction using soft information'' (2021). \href{https://arxiv.org/abs/2107.13589}{arXiv:2107.13589}.
+\bibitem{dumas2024} M. F. Dumas et al., ``Measurement-Induced Transmon Ionization'' (2024). \href{https://arxiv.org/abs/2402.06615}{arXiv:2402.06615}.
+\end{thebibliography}
+\end{document}
